@@ -1,6 +1,14 @@
 node_modules/
-.env
 __pycache__/
-*.pyc
+*.py[cod]
+.env
+.env.*
 venv/
+env/
+.venv/
 .vscode/
+.DS_Store
+Thumbs.db
+*.log
+dist/
+build/
