@@ -1,14 +1,12 @@
-node_modules/
-__pycache__/
-*.py[cod]
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.save
+crash.log
+
+# Secrets
 .env
-.env.*
-venv/
-env/
-.venv/
-.vscode/
-.DS_Store
-Thumbs.db
-*.log
-dist/
-build/
+*.pem
