@@ -2,7 +2,7 @@
 const express = require('express');
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 // Local development default.
 // Docker Compose will override this with http://backend:5000
