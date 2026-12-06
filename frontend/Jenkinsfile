@@ -1,0 +1,103 @@
+
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+    }
+
+    environment {
+        EC2_HOST = '15.134.186.192'
+        EC2_USER = 'ubuntu'
+        SSH_KEY = '/var/lib/jenkins/.ssh/flask-express-key.pem'
+    }
+
+    stages {
+
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Validate Express Application') {
+            steps {
+                sh '''
+                    set -e
+
+                    cd frontend
+
+                    npm ci
+
+                    node --check server.js
+
+                    echo "Express JavaScript validation passed."
+                '''
+            }
+        }
+
+        stage('Deploy Express Frontend') {
+            steps {
+                sh '''
+                    set -e
+
+                    ssh -i "$SSH_KEY" \
+                        -o StrictHostKeyChecking=yes \
+                        "$EC2_USER@$EC2_HOST" \
+                        'set -e
+
+                         cd /home/ubuntu/Deveops-docker-project
+
+                         echo "Fetching latest code from GitHub..."
+                         git fetch origin
+
+                         echo "Switching to main branch..."
+                         git checkout main
+
+                         git pull --ff-only origin main
+
+                         echo "Installing Express dependencies..."
+                         cd frontend
+                         npm ci
+
+                         echo "Restarting Express frontend..."
+                         sudo systemctl restart express-frontend
+
+                         echo "Checking Express service..."
+                         sudo systemctl is-active --quiet express-frontend
+
+                         echo "Testing Express application..."
+
+                         for i in 1 2 3 4 5 6 7 8 9 10; do
+                             if curl -fsS -o /dev/null http://127.0.0.1:3000/; then
+                                 echo "Express application is responding."
+                                 break
+                             fi
+
+                             if [ "$i" -eq 10 ]; then
+                                 echo "Express application health check failed."
+                                 exit 1
+                             fi
+
+                             sleep 3
+                         done
+
+                         echo "Express deployment successful."
+                        '
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Express frontend deployment completed successfully!'
+        }
+
+        failure {
+            echo 'Express frontend deployment failed. Check the console output.'
+        }
+    }
+}
+

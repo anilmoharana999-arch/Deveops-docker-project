@@ -1,0 +1,76 @@
+
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+    }
+
+    environment {
+        EC2_HOST = '15.134.186.192'
+        EC2_USER = 'ubuntu'
+        SSH_KEY = '/var/lib/jenkins/.ssh/flask-express-key.pem'
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Validate Flask Application') {
+            steps {
+                sh '''
+                    set -e
+                    python3 -m py_compile backend/app.py
+                    echo "Flask Python syntax validation passed."
+                '''
+            }
+        }
+
+        stage('Deploy Flask Backend') {
+            steps {
+                sh '''
+                    set -e
+
+                    ssh -i "$SSH_KEY" \
+                        -o StrictHostKeyChecking=yes \
+                        "$EC2_USER@$EC2_HOST" \
+                        'set -e
+                         cd /home/ubuntu/Deveops-docker-project
+
+                         git fetch origin
+                         git checkout main
+                         git pull --ff-only origin main
+
+                         test -f backend/.env
+                         test -x backend/venv/bin/pip
+
+                         backend/venv/bin/pip install \
+                             -r backend/requirements.txt
+
+                         sudo systemctl restart flask-backend
+
+                         sudo systemctl is-active --quiet flask-backend
+
+                         curl -fsS http://127.0.0.1:5000/
+                         echo "Flask deployment successful."
+                        '
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Flask backend deployment completed successfully!'
+        }
+
+        failure {
+            echo 'Flask backend deployment failed. Check the console output.'
+        }
+    }
+}
+
