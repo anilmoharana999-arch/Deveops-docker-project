@@ -8,7 +8,7 @@ pipeline {
     }
 
     environment {
-        EC2_HOST = '15.134.186.192'
+        EC2_HOST = '16.179.208.203'
         EC2_USER = 'ubuntu'
         SSH_KEY = '/var/lib/jenkins/.ssh/flask-express-key.pem'
     }
