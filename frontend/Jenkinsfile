@@ -26,10 +26,11 @@ pipeline {
                 sh '''
                     set -e
 
+                    echo "Installing frontend dependencies..."
                     cd frontend
-
                     npm ci
 
+                    echo "Checking JavaScript syntax..."
                     node --check server.js
 
                     echo "Express JavaScript validation passed."
@@ -43,10 +44,13 @@ pipeline {
                     set -e
 
                     ssh -i "$SSH_KEY" \
+                        -o BatchMode=yes \
+                        -o ConnectTimeout=10 \
                         -o StrictHostKeyChecking=yes \
                         "$EC2_USER@$EC2_HOST" \
                         'set -e
 
+                         echo "Navigating to project directory..."
                          cd /home/ubuntu/Deveops-docker-project
 
                          echo "Fetching latest code from GitHub..."
@@ -54,7 +58,6 @@ pipeline {
 
                          echo "Switching to main branch..."
                          git checkout main
-
                          git pull --ff-only origin main
 
                          echo "Installing Express dependencies..."
@@ -64,10 +67,10 @@ pipeline {
                          echo "Restarting Express frontend..."
                          sudo systemctl restart express-frontend
 
-                         echo "Checking Express service..."
+                         echo "Checking Express service status..."
                          sudo systemctl is-active --quiet express-frontend
 
-                         echo "Testing Express application..."
+                         echo "Waiting for Express application to start..."
 
                          for i in 1 2 3 4 5 6 7 8 9 10; do
                              if curl -fsS -o /dev/null http://127.0.0.1:3000/; then
@@ -77,6 +80,7 @@ pipeline {
 
                              if [ "$i" -eq 10 ]; then
                                  echo "Express application health check failed."
+                                 sudo journalctl -u express-frontend -n 40 --no-pager
                                  exit 1
                              fi
 
@@ -100,4 +104,5 @@ pipeline {
         }
     }
 }
+
 
