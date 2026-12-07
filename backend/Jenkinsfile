@@ -14,6 +14,7 @@ pipeline {
     }
 
     stages {
+
         stage('Checkout') {
             steps {
                 checkout scm
@@ -24,7 +25,9 @@ pipeline {
             steps {
                 sh '''
                     set -e
+
                     python3 -m py_compile backend/app.py
+
                     echo "Flask Python syntax validation passed."
                 '''
             }
@@ -36,26 +39,53 @@ pipeline {
                     set -e
 
                     ssh -i "$SSH_KEY" \
+                        -o BatchMode=yes \
+                        -o ConnectTimeout=10 \
                         -o StrictHostKeyChecking=yes \
                         "$EC2_USER@$EC2_HOST" \
                         'set -e
+
+                         echo "Navigating to project directory..."
                          cd /home/ubuntu/Deveops-docker-project
 
+                         echo "Fetching latest code from GitHub..."
                          git fetch origin
+
                          git checkout main
                          git pull --ff-only origin main
 
+                         echo "Checking backend environment..."
                          test -f backend/.env
                          test -x backend/venv/bin/pip
 
+                         echo "Installing Flask dependencies..."
                          backend/venv/bin/pip install \
                              -r backend/requirements.txt
 
+                         echo "Restarting Flask backend..."
                          sudo systemctl restart flask-backend
 
+                         echo "Checking Flask service status..."
                          sudo systemctl is-active --quiet flask-backend
 
-                         curl -fsS http://127.0.0.1:5000/
+                         echo "Waiting for Flask application to start..."
+
+                         for i in 1 2 3 4 5 6 7 8 9 10; do
+                             if curl -fsS http://127.0.0.1:5000/; then
+                                 echo ""
+                                 echo "Flask application is responding."
+                                 break
+                             fi
+
+                             if [ "$i" -eq 10 ]; then
+                                 echo "Flask application health check failed."
+                                 sudo journalctl -u flask-backend -n 40 --no-pager
+                                 exit 1
+                             fi
+
+                             sleep 3
+                         done
+
                          echo "Flask deployment successful."
                         '
                 '''
